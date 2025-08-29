@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Mektup Kilidi Oyunu 💌</title>
+  <style>
+    :root{
+      --bg:#0f1216; --card:#171b22; --ink:#e9eef6; --muted:#9aa7bd; --accent:#ff5a8a; --accent-2:#8a5aff; --ok:#2ecc71; --warn:#f39c12;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: radial-gradient(1200px 700px at 70% -100px, #1d2330, var(--bg));
+      color:var(--ink); display:flex; align-items:center; justify-content:center; padding:24px;
+    }
+    .app{width:min(900px, 100%);}
+    .card{background:linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01));
+      border:1px solid rgba(255,255,255,0.07); border-radius:24px; box-shadow:0 30px 60px rgba(0,0,0,.35); padding:24px;}
+
+    h1{margin:0 0 6px; font-weight:800; letter-spacing:.4px}
+    .muted{color:var(--muted)}
+    .row{display:flex; gap:16px; align-items:center; flex-wrap:wrap}
+    .btn{appearance:none; border:0; padding:12px 16px; border-radius:14px; font-weight:700; cursor:pointer; 
+      background:linear-gradient(180deg, var(--accent), #ff2e6e); color:white; box-shadow:0 8px 18px rgba(255,90,138,.35);}
+    .btn.secondary{background:transparent; color:var(--ink); border:1px solid rgba(255,255,255,.14)}
+    .btn.ghost{background:transparent; color:var(--muted);}
+    .btn:disabled{opacity:.5; cursor:not-allowed}
+    .progress{height:10px; background:#11161f; border-radius:999px; overflow:hidden; border:1px solid rgba(255,255,255,.06)}
+    .progress > i{display:block; height:100%; width:0%; background:linear-gradient(90deg, var(--accent), var(--accent-2)); transition:width .5s ease}
+
+    /* Envelope */
+    .envelope-wrap{position:relative; display:grid; grid-template-columns:1fr; place-items:center; padding:22px 0}
+    .envelope{width:320px; height:220px; position:relative; perspective:1000px; filter: drop-shadow(0 20px 40px rgba(0,0,0,.4));}
+    .env-body{position:absolute; inset:0; border-radius:14px; background:linear-gradient(180deg,#ffe6ea,#ffd1e0); border:2px solid #ffc2d4}
+    .env-flap{position:absolute; left:0; right:0; top:0; height:60%; transform-origin:top; background:linear-gradient(180deg,#ffc7d7,#ffb0c9); border:2px solid #ff9fbd; border-bottom:0; clip-path:polygon(0 0, 100% 0, 50% 100%); border-top-left-radius:14px; border-top-right-radius:14px; transition:transform .8s cubic-bezier(.19,1,.22,1)}
+    .seal{position:absolute; left:50%; top:36%; transform:translate(-50%, -50%); width:56px; height:56px; border-radius:50%; background:radial-gradient(circle at 35% 30%, #ff8fb0, #ff4d86); border:3px solid #ff2e6e; display:grid; place-items:center; color:white; font-weight:900; letter-spacing:1px;}
+    .seal.locked::after{content:"🔒"; font-size:26px}
+    .seal.unlocked::after{content:"💖"; font-size:24px}
+
+    .letter{position:absolute; left:10px; right:10px; top:10px; bottom:10px; background:white; border-radius:10px; transform:translateY(30px) scale(.98); opacity:0; transition:all .8s cubic-bezier(.19,1,.22,1); padding:18px; color:#222; overflow:hidden}
+    .letter.open{transform:translateY(-40px); opacity:1}
+    .envelope.open .env-flap{transform:rotateX(-150deg)}
+
+    .grid{display:grid; gap:16px}
+    .puzzle{display:none; background:linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,.02)); border:1px solid rgba(255,255,255,.08); border-radius:16px; padding:18px}
+    .puzzle.active{display:block}
+
+    /* Puzzle 1 — Kalp Dizisi (Simon) */
+    .hearts{display:flex; gap:12px; justify-content:center; flex-wrap:wrap}
+    .heart{width:64px; height:64px; border-radius:16px; display:grid; place-items:center; font-size:26px; background:#1b2130; border:1px solid rgba(255,255,255,.08); cursor:pointer; transition:transform .12s ease, box-shadow .12s ease}
+    .heart:active{transform:translateY(1px)}
+    .heart.glow{box-shadow:0 0 0 6px rgba(255,90,138,.25), 0 0 24px rgba(255,90,138,.6)}
+
+    /* Puzzle 2 — Sürükle-Bırak (LOVE) */
+    .tiles{display:flex; gap:10px; justify-content:center; flex-wrap:wrap}
+    .tile{width:68px; height:68px; border-radius:14px; display:grid; place-items:center; font-weight:900; font-size:28px; background:#1b2130; border:1px dashed rgba(255,255,255,.18); cursor:grab}
+    .slot{width:68px; height:68px; border-radius:14px; display:grid; place-items:center; background:#11161f; border:1px solid rgba(255,255,255,.14)}
+
+    /* Puzzle 3 — Mini Hafıza */
+    .board{display:grid; grid-template-columns:repeat(4, minmax(56px, 1fr)); gap:10px; justify-items:center}
+    .card{width:70px; height:90px; perspective:800px}
+    .face{position:relative; width:100%; height:100%; border-radius:12px; transform-style:preserve-3d; transition:transform .5s cubic-bezier(.19,1,.22,1); cursor:pointer}
+    .face .front, .face .back{position:absolute; inset:0; border-radius:12px; display:grid; place-items:center; backface-visibility:hidden}
+    .front{background:#1b2130; border:1px solid rgba(255,255,255,.14)}
+    .back{background:#0f1117; transform:rotateY(180deg); border:1px solid rgba(255,255,255,.10); font-size:24px}
+    .flipped .face{transform:rotateY(180deg)}
+    .matched .front{background:rgba(46, 204, 113,.15); border-color:rgba(46,204,113,.4)}
+
+    .hint{color:var(--muted); font-size:14px}
+    .success{color:var(--ok); font-weight:700}
+
+    .footer{display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap}
+
+    /* Confetti */
+    .confetti{pointer-events:none; position:fixed; inset:0; overflow:hidden}
+    .confetti i{position:absolute; top:-10px; font-style:normal; animation:fall linear forwards; opacity:.95}
+    @keyframes fall{to{transform:translateY(110vh) rotate(720deg); opacity:.9}}
+
+    @media (max-width:520px){ .envelope{width:280px; height:200px} .heart{width:56px; height:56px} .tile,.slot{width:60px; height:60px} .card{width:60px; height:78px} }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="card">
+      <h1>💌 Mektup Kilidi Oyunu</h1>
+      <p class="muted">Küçük bulmacaları çöz, zarfı aç ve mesajı keşfet.</p>
+
+      <div class="grid" style="margin-top:14px">
+        <div class="progress" aria-label="İlerleme">
+          <i id="bar" style="width:0%"></i>
+        </div>
+
+        <!-- Envelope -->
+        <section class="envelope-wrap">
+          <div class="envelope" id="envelope">
+            <div class="env-body"></div>
+            <div class="env-flap"></div>
+            <div class="seal locked" id="seal"></div>
+            <div class="letter" id="letter">
+              <h2 style="margin:0 0 10px">Sana Bir Mektup…</h2>
+              <p id="loveText" style="line-height:1.6; margin:0 0 12px">\
+                Seni her gördüğümde içimde minik bir festival başlıyor.\
+                Gülüşün var ya… ışıkları yakıyor.\
+                İyi ki varsın, iyi ki biz varız. 💖\
+              </p>
+              <div class="row">
+                <button class="btn secondary" id="editMsg">Mesajı Düzenle</button>
+                <button class="btn" id="printBtn">Yazdır</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Puzzles -->
+        <section class="puzzle active" id="p1">
+          <h3>1) Kalpleri Sırayla Yak</h3>
+          <p class="muted">Gösterilen sırayı tekrar et. Başlamak için <b>Göster</b> de.</p>
+          <div class="row">
+            <button class="btn" id="showSeq">Göster</button>
+            <span class="hint" id="seqHint"></span>
+          </div>
+          <div class="hearts" style="margin-top:12px">
+            <button class="heart" data-i="0">❤️</button>
+            <button class="heart" data-i="1">💙</button>
+            <button class="heart" data-i="2">💜</button>
+            <button class="heart" data-i="3">💛</button>
+          </div>
+        </section>
+
+        <section class="puzzle" id="p2">
+          <h3>2) Kelimeyi Tamamla</h3>
+          <p class="muted">Harfi doğru yuvaya sürükle ve <b>LOVE</b> kelimesini oluştur.</p>
+          <div class="row" style="justify-content:center; margin-top:6px">
+            <div class="slot" data-slot="L">L</div>
+            <div class="slot" data-slot="O">O</div>
+            <div class="slot" data-slot="V">V</div>
+            <div class="slot" data-slot="E">E</div>
+          </div>
+          <div class="tiles" style="margin-top:12px">
+            <div class="tile" draggable="true" data-letter="L">L</div>
+            <div class="tile" draggable="true" data-letter="O">O</div>
+            <div class="tile" draggable="true" data-letter="V">V</div>
+            <div class="tile" draggable="true" data-letter="E">E</div>
+          </div>
+          <p class="hint" id="dragHint"></p>
+        </section>
+
+        <section class="puzzle" id="p3">
+          <h3>3) Eşleştir ve Aç</h3>
+          <p class="muted">Aynı emojileri eşleştir (3 çift).</p>
+          <div class="board" id="board"></div>
+          <p class="hint" id="memHint"></p>
+        </section>
+
+        <div class="footer" style="margin-top:8px">
+          <div class="muted" id="status">Kilidi açmak için 3 bulmaca var.</div>
+          <div class="row">
+            <button class="btn ghost" id="resetBtn">Sıfırla</button>
+            <button class="btn" id="skipBtn" title="Yardımcı olurum, söz!">Zarfı Aç (Yardım)</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="confetti" id="confetti"></div>
+
+  <script>
+    // ===== Utility =====
+    const $ = (q, el=document)=>el.querySelector(q);
+    const $$ = (q, el=document)=>[...el.querySelectorAll(q)];
+    const wait = ms => new Promise(r=>setTimeout(r, ms));
+
+    const bar = $('#bar');
+    const statusEl = $('#status');
+    const envelope = $('#envelope');
+    const seal = $('#seal');
+    const letter = $('#letter');
+
+    const puzzles = ['#p1','#p2','#p3'].map(sel=>$(sel));
+    let solved = [false,false,false];
+    const updateProgress = ()=>{
+      const done = solved.filter(Boolean).length;
+      bar.style.width = (done/3*100)+'%';
+      statusEl.textContent = done<3 ? `Tamamlanan: ${done}/3` : 'Hazırsın! Zarf açılıyor…';
+    }
+
+    const nextPuzzle = ()=>{
+      const idx = solved.findIndex(v=>!v);
+      puzzles.forEach((p,i)=> p.classList.toggle('active', i===idx));
+      updateProgress();
+    }
+
+    const celebrate = ()=>{
+      const area = $('#confetti');
+      const symbols = ['💖','💘','✨','💝','🌹','🎉'];
+      for(let i=0;i<100;i++){
+        const e = document.createElement('i');
+        e.textContent = symbols[Math.floor(Math.random()*symbols.length)];
+        e.style.left = Math.random()*100 + 'vw';
+        e.style.animationDuration = (4 + Math.random()*2) + 's';
+        e.style.fontSize = (16 + Math.random()*24) + 'px';
+        e.style.transform = `translateY(-10px) rotate(${Math.random()*360}deg)`;
+        area.appendChild(e);
+        setTimeout(()=>e.remove(), 6500);
+      }
+    }
+
+    const openEnvelope = async ()=>{
+      seal.classList.remove('locked');
+      seal.classList.add('unlocked');
+      envelope.classList.add('open');
+      await wait(400);
+      letter.classList.add('open');
+      celebrate();
+    }
+
+    const tryOpen = ()=>{
+      if(solved.every(Boolean)) openEnvelope();
+      else{
+        envelope.classList.add('shake');
+        seal.classList.add('shake');
+        statusEl.textContent = 'Önce tüm bulmacaları tamamla ✨';
+        setTimeout(()=>{envelope.classList.remove('shake'); seal.classList.remove('shake')}, 600);
+      }
+    }
+
+    $('#skipBtn').addEventListener('click',()=>{ // Soft skip/help
+      solved = [true,true,true];
+      puzzles.forEach(p=>p.classList.remove('active'));
+      updateProgress();
+      tryOpen();
+    });
+
+    $('#resetBtn').addEventListener('click',()=>{
+      location.reload();
+    });
+
+    $('#printBtn').addEventListener('click',()=>window.print());
+
+    $('#editMsg').addEventListener('click',()=>{
+      const txt = prompt('Mesajını yaz (satır atlamak için SHIFT+ENTER):', $('#loveText').innerText.trim());
+      if(txt!==null){ $('#loveText').innerText = txt; }
+    });
+
+    // ===== Puzzle 1: Simon hearts =====
+    const seq = [];
+    const colors = $$('.heart');
+    let input = [];
+    let showing=false;
+    const seqHint = $('#seqHint');
+
+    function pushRandom(){ seq.push(Math.floor(Math.random()*colors.length)); }
+    function flash(i){ colors[i].classList.add('glow'); setTimeout(()=>colors[i].classList.remove('glow'), 350); }
+    async function showSequence(){
+      showing=true; input=[]; seqHint.textContent = `Sıra uzunluğu: ${seq.length}`;
+      for(const i of seq){ flash(i); await wait(450); }
+      showing=false; seqHint.textContent = 'Şimdi senin sıran!';
+    }
+
+    $('#showSeq').addEventListener('click',()=>{ if(!showing){ if(seq.length===0) pushRandom(); showSequence(); }});
+
+    colors.forEach(btn=>{
+      btn.addEventListener('click',async e=>{
+        if(showing) return;
+        const i = +e.currentTarget.dataset.i;
+        flash(i); input.push(i);
+        const idx = input.length-1;
+        if(input[idx]!==seq[idx]){ seqHint.textContent = 'Oops! Baştan deneyelim 💪'; input=[]; return; }
+        if(input.length===seq.length){
+          if(seq.length>=4){
+            seqHint.textContent = 'Harika! Bulmaca tamamlandı ✅';
+            solved[0]=true; nextPuzzle(); return;
+          } else {
+            pushRandom(); await wait(400); showSequence();
+          }
+        }
+      })
+    });
+
+    // ===== Puzzle 2: Drag & drop LOVE =====
+    const tiles = $$('.tile');
+    const slots = $$('.slot');
+    let placed = new Set();
+    tiles.forEach(t=>{
+      t.addEventListener('dragstart', e=>{
+        e.dataTransfer.setData('text/plain', t.dataset.letter);
+        t.classList.add('dragging');
+      });
+      t.addEventListener('dragend', ()=> t.classList.remove('dragging'));
+    });
+    slots.forEach(s=>{
+      s.addEventListener('dragover', e=> e.preventDefault());
+      s.addEventListener('drop', e=>{
+        e.preventDefault();
+        const letter = e.dataTransfer.getData('text/plain');
+        if(letter === s.dataset.slot){
+          s.textContent = letter + ' ✅';
+          placed.add(letter);
+          const el = $(`.tile[data-letter="${letter}"]`);
+          if(el){ el.style.opacity=.3; el.draggable=false; }
+          if(placed.size===4){ $('#dragHint').textContent = 'Süper! Bu da tamam ✅'; solved[1]=true; nextPuzzle(); }
+        }else{
+          $('#dragHint').textContent = 'Bu harfin yeri burası değil 🙈';
+        }
+      })
+    });
+
+    // ===== Puzzle 3: Memory mini =====
+    const board = $('#board');
+    const memHint = $('#memHint');
+    const emojis = ['🌹','💍','🍫'];
+    let deck = [...emojis, ...emojis].sort(()=>Math.random()-.5);
+    let first=null, lock=false, matches=0;
+
+    function makeCard(sym){
+      const wrap = document.createElement('div');
+      wrap.className='card';
+      wrap.innerHTML = `<div class="face"><div class="front">❥</div><div class="back">${sym}</div></div>`;
+      wrap.addEventListener('click',()=>{
+        if(lock || wrap.classList.contains('matched') || wrap===first) return;
+        wrap.classList.add('flipped');
+        if(!first){ first = wrap; return; }
+        const a = first.querySelector('.back').textContent;
+        const b = sym;
+        if(a===b){
+          first.classList.add('matched'); wrap.classList.add('matched');
+          first=null; matches++; memHint.textContent = `Eşleşme: ${matches}/3`;
+          if(matches===3){ memHint.textContent = 'Hepsi eşleşti!'; solved[2]=true; puzzles.forEach(p=>p.classList.remove('active')); updateProgress(); tryOpen(); }
+        } else {
+          lock=true; setTimeout(()=>{ first.classList.remove('flipped'); wrap.classList.remove('flipped'); first=null; lock=false; }, 700);
+        }
+      });
+      return wrap;
+    }
+
+    deck.forEach(sym=> board.appendChild(makeCard(sym)));
+
+    // Init
+    nextPuzzle();
+  </script>
+</body>
+</html>
